@@ -1,180 +1,120 @@
-# Nexlayer — Cue-AI
+# Nexlayer — cue-ai
 
-<!-- nexlayer:meta version=1 analyzed=2026-07-23T04:18:01Z repo=https://github.com/sasdeployer/Cue-AI branch=nexlayer -->
+**Live:** [https://xenial-tern-cue-ai.qa.cluster.vibeship.work](https://xenial-tern-cue-ai.qa.cluster.vibeship.work)  
 
-> **For AI agents (Claude Code, Cursor, Gemini CLI, Copilot):**
-> This file is the **project context** for this Nexlayer deployment — tech stack, env vars, secrets, live URL.
-> For full platform detail (nexlayer.yaml schema, Dockerfile rules, CI/CD, task recipes) read **`nexlayer.skills`** in this repo.
->
-> **Critical rules (full detail in `nexlayer.skills`):**
-> - Inter-pod refs: `${podName:port}` only — never `localhost` or bare hostnames
-> - Docker Hub images: prefix with `mirror.gcr.io/library/` — bare tags fail on the cluster
-> - Secrets: set in the Nexlayer dashboard — never commit to `nexlayer.yaml` or Dockerfile
->
-> **This file:** `agent-managed` sections update automatically. `user-editable` sections (Local Development Setup, Nexlayer Deployment Plan, Build Notes) are yours — preserved across re-analysis.
+**Runtime:**  · **Port:** auto-detected · **Deploy branch:** main
 
-## Project Summary
-<!-- nexlayer:section agent-managed=project_summary -->
-Cue-AI transforms a single prompt into an interactive, multi-slide presentation deck where every slide is a real React component, utilizing a custom slide engine and LLM-generated code.
-<!-- nexlayer:end -->
+---
 
-## Technology Stack
-<!-- nexlayer:section agent-managed=tech_stack -->
-| Name | Kind | Version | Detected From |
-|------|------|---------|---------------|
-| React | framework | 18.3.1 | package.json |
-| Vite | build | 5.4.0 | package.json |
-| TypeScript | language | 5.5.3 | package.json |
-| Go | language | 1.22+ | README.md |
-| Postgres (pgvector) | database | 16 | docker-compose.yml |
-<!-- nexlayer:end -->
+## How this deployment works
 
-## Repository Structure
-<!-- nexlayer:section agent-managed=structure_map -->
-- server/ — Go-based API server handling LLM orchestration and data
-- web/ — React frontend and slide rendering engine
-- src/ — Shared source code and components
-- db/ — Database initialization scripts
-<!-- nexlayer:end -->
+**cue-ai** is deployed on [Nexlayer](https://nexlayer.ai) — a container-native
+platform where every push to `main` triggers a fully automated build-and-deploy
+pipeline with no infrastructure management required:
 
-## External Services Required
-<!-- nexlayer:section agent-managed=external_deps -->
-Services that must be configured separately (not deployed by Nexlayer):
+1. **AI analysis** — the Nexlayer agent reads your repo, understands your runtime,
+   dependencies, and project structure, then writes an optimised Dockerfile and
+   `nexlayer.yaml` tailored to your app.
+2. **Container build** — your image is built with Kaniko on Nexlayer's GPU cluster.
+   Build layer cache means subsequent builds are fast.
+3. **Deploy** — the image is deployed to a dedicated Nexlayer namespace.
+   A stable `*.cloud.nexlayer.ai` URL is ready within minutes.
+4. **Auto-fix loop** — if the build fails, the agent attempts up to 7 autonomous
+   repair attempts (patching the Dockerfile or nexlayer.yaml) before surfacing
+   the error. Most common build errors are resolved without human intervention.
+5. **CI/CD write-back** — a working GitHub Actions workflow (`.github/workflows/nexlayer.yml`)
+   is committed to your repo so every future push auto-deploys.
 
-- OpenAI API (OPENAI_API_KEY)
-- Anthropic API (ANTHROPIC_API_KEY)
-<!-- nexlayer:end -->
+---
 
-## Local Development Setup
-<!-- nexlayer:section user-editable=local_setup -->
-### Prerequisites
+## Configuration files
 
-- Node.js >= 20
-- Go >= 1.22
-- Docker
+### `nexlayer.yaml` — deployment manifest
 
-### Environment variables
+Defines the pods (containers), ports, and environment that make up your app.
+The agent generates this; you can edit it freely.
 
-Copy `.env.example` to `.env.local` and fill in:
-
-```
-DATABASE_URL=postgres://cueai:cueai@localhost:5432/cueai?sslmode=disable
-PORT=8080
-ALLOW_ORIGIN=http://localhost:5273
-OPENAI_API_KEY=your_key
-```
-
-### Steps
-
-1. `npm install` — Install frontend dependencies
-2. `./dev.sh` — Bootstrap database, server, and web app
-
-<!-- nexlayer:end -->
-
-## Nexlayer Setup
-<!-- nexlayer:section agent-managed=nexlayer_setup -->
-### Pod Environment Variables
-
-| Pod | Variable | Value | Kind |
-|-----|----------|-------|------|
-| `app` | `PORT` | `"8080"` | plain |
-| `app` | `HOSTNAME` | `"0.0.0.0"` | plain |
-| `app` | `STATIC_DIR` | `"./dist"` | plain |
-| `app` | `DATABASE_URL` | `"postgres://cueai:cueai@postgres.pod:5432/cueai?sslmode=disable"` | inter-pod |
-| `app` | `ALLOW_ORIGIN` | `"<% URL %>"` | plain |
-| `postgres` | `POSTGRES_USER` | `"cueai"` | plain |
-| `postgres` | `POSTGRES_PASSWORD` | `"cueai"` | plain |
-| `postgres` | `POSTGRES_DB` | `"cueai"` | plain |
-
-No `OPENAI_API_KEY` / `ANTHROPIC_API_KEY` — see Build Notes.
-
-### nexlayer.yaml
-
-Canonical copy lives in `nexlayer.yaml` at the repo root; it matches what is
-deployed. See Build Notes for why the LLM keys are absent and why the postgres
-password is a committed throwaway.
-<!-- nexlayer:end -->
-
-## Nexlayer Deployment Plan
-<!-- nexlayer:section user-editable=deployment_plan -->
-### Pod Topology
-
-| Pod | Image | Port | Role |
-|-----|-------|------|------|
-| web | mirror.gcr.io/library/node:22-alpine | 5273 | web |
-| api | mirror.gcr.io/library/golang:1.22-alpine | 8080 | web |
-| db | mirror.gcr.io/pgvector/pgvector:pg16 | 5432 | database |
-
-### Deployment notes
-
-- The API server connects to the database using the Nexlayer pod address: db.pod:5432
-- The web frontend communicates with the backend using api.pod:8080
-- pgvector is required; the official postgres image may need the pgvector extension installed via a custom Dockerfile using mirror.gcr.io/library/postgres as base
-
-<!-- nexlayer:end -->
-
-## Build Notes
-<!-- nexlayer:section user-editable=build_notes -->
-<!-- Add notes for future builds here — preserved across re-analysis -->
-
-### The runtime image needs `reference/engine`, not just the binary
-
-`server/compile.go` compile-checks every generated deck with esbuild against the
-mirrored bolt-slides engine, and it resolves that engine **from disk at runtime**
-(`findEngineDir()` looks for `reference/engine` in the working directory, then
-next to the executable). A final stage that copies only `main` and `dist` builds
-and boots fine, serves the frontend fine, and answers `GET /api/decks` fine —
-then fails *every* generation with `event: error` ("we couldn't build a working
-deck"), because the compile check has nothing to resolve deck imports against.
-This shipped live once and was only caught by POSTing a real generate. The
-Dockerfile's final stage must keep:
-
-```dockerfile
-COPY --from=backend-builder /app-backend/reference ./reference
+```yaml
+application:
+  name: cue-ai
+  pods:
+    - name: app
+      image: "registry.nexlayer.io/user_01kdnssb5ktgqr1mawtnz48s00/cue-ai:8d5fb14-engine"
+      path: /
+      servicePorts:
+        - 8080
+      vars:
+        PORT: "8080"
+        HOSTNAME: "0.0.0.0"
+        # The Go process serves the built frontend from ./dist (see config.go).
+        STATIC_DIR: "./dist"
+        DATABASE_URL: "postgres://app:${POSTGRES_PASSWORD}@postgres.pod:5432/app?sslmode=disable"
+        ALLOW_ORIGIN: "<% URL %>"
+        # No OPENAI_API_KEY / ANTHROPIC_API_KEY on purpose. config.go selects a
+        # provider on "key is non-empty", so a placeholder value is worse than
+        # none — it picks OpenAI and then every generation fails. With both unset
+        # the server serves canned sample decks and visitors use BYOK
+        # (X-User-OpenAI-Key). To enable server-side generation, set a real key
+        # as an encrypted var in the Nexlayer dashboard, not here.
+    - name: postgres
+      # pgvector, not stock postgres — schema.sql does CREATE EXTENSION vector.
+      image: mirror.gcr.io/pgvector/pgvector:pg16
+      servicePorts:
+        - 5432
+      vars:
+        POSTGRES_USER: "cueai"
+        # Not a secret: no volume is declared, so this database is ephemeral and
+        # re-initialised on every deploy. Same throwaway credentials as
+        # docker-compose.yml and config.go's default.
+        POSTGRES_PASSWORD: "cueai"
+        POSTGRES_DB: "cueai"
 ```
 
-**Verify a deploy with a POST, not a GET.** `GET /` + `GET /api/decks` returning
-200 does not exercise the generation pipeline at all:
+**Common edits:**
 
-```bash
-curl -s -N -X POST "$URL/api/decks" -H 'Content-Type: application/json' \
-  -d '{"prompt":"a three-slide deck introducing Cue"}' | grep -E '^event: (done|error)'
-```
+| Goal | What to change |
+|---|---|
+| Change exposed port | `servicePorts:` + `EXPOSE` in Dockerfile |
+| Add environment variable | `vars:` under the relevant pod |
+| Add a database (Postgres, MySQL, Redis) | New entry in `pods:`, then reference via `<podName>.pod:<port>` |
+| Change the URL slug / app name | `application.name:` |
+| Add a worker / background job | New pod with its own image and no `path:` |
 
-### No LLM key is set on purpose
+### `Dockerfile` — container recipe
 
-`config.go` picks a provider on "key is non-empty", so a placeholder value is
-worse than an absent one — it selects OpenAI and every generation 400s. Live runs
-with both keys unset: canned sample decks server-side, BYOK for visitors. Set a
-real key as an encrypted dashboard var if server-side generation is wanted.
+Generated by the Nexlayer agent for your runtime. Edit it freely.
+The pipeline always uses whatever `Dockerfile` is in your repo — the agent
+only regenerates it if you delete it or on the very first deploy.
 
-### The database is ephemeral
+### `.github/workflows/nexlayer.yml` — CI/CD
 
-No `volumes:` are declared, so the postgres pod re-initialises on every deploy
-and all saved decks are lost. `server/schema.sql` is embedded and applied on
-every boot, so this self-heals rather than 500ing — but a shared deck link does
-not survive a redeploy. Declaring a volume is the fix if that matters.
-<!-- nexlayer:end -->
+Triggers on:
+- **Push** to `main` → production redeploy
+- **Pull request** → preview deploy with a unique URL posted as a PR comment
+- **Manual** → run on demand from the Actions tab (no commit required)
 
-## Nexlayer Configuration
-<!-- nexlayer:section agent-managed=nexlayer_config -->
-**Last deployed:** 2026-07-29  
-**Live URL:** https://zen-antelope-cue-ai.cloud.nexlayer.ai  
-**Image:** `registry.nexlayer.io/user_01kdnssb5ktgqr1mawtnz48s00/cue-ai:8d5fb14-engine`  
-**Runtime:** Go binary serving `./dist` · **Port:** 8080  
-**Deploy branch:** nexlayer (kept fast-forwarded to `main`)  
+The workflow authenticates with a **durable** `NEXLAYER_API_KEY` secret — it does
+not expire after 1 hour like GitHub's `GITHUB_TOKEN`.
 
-Deployed config is `nexlayer.yaml` at the repo root, verbatim.
-<!-- nexlayer:end -->
+---
 
-## Build History
-<!-- nexlayer:section agent-managed=build_history -->
-| Date | Status | Notes |
-|------|--------|-------|
-| 2026-07-23T04:18:01Z | analyzed | initial repo analysis |
-| 2026-07-23T04:36:56Z | success | deployed https://zen-antelope-cue-ai.cloud.nexlayer.ai |
-| 2026-07-29 | partial | tag `8d5fb14`: frontend + schema-on-boot fixed (`/` and `GET /api/decks` 200), but every generation failed the compile check — `reference/engine` was missing from the runtime image |
-| 2026-07-29 | success | tag `8d5fb14-engine`: engine copied into the final stage; live generate verified end to end (`event: done`, deck persisted) |
-<!-- nexlayer:end -->
+## Working with AI coding agents
 
+When asking Claude Code, Cursor, GitHub Copilot, or Gemini CLI to add features,
+include this context in your prompt:
 
+> *"This project is deployed on Nexlayer. The deployment manifest is `nexlayer.yaml`.
+> The container exposes port auto-detected. When adding a new service (database, cache,
+> worker), add it as a new pod in `nexlayer.yaml` and reference it with
+> `<podName>.pod:<port>` syntax. CI/CD runs on push to `main`."*
+
+The `nexlayer.skills` file in this repo gives agents structured guidance on the
+Nexlayer platform, including schema reference, common patterns, and anti-patterns.
+
+---
+
+## Useful links
+
+- **Dashboard:** [nexlayer.ai](https://nexlayer.ai) — view deployments, logs, domains, API keys
+- **Agent:** [agent.nexlayer.com](https://agent.nexlayer.com) — chat interface + REST API
+- **Docs:** [nexlayer.ai/docs](https://nexlayer.ai/docs)
