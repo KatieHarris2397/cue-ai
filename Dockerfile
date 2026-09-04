@@ -9,7 +9,7 @@ ENV OPENAI_MODEL=gpt-5.2
 ENV OPENAI_REASONING_EFFORT=medium
 WORKDIR /app-frontend
 COPY web/package*.json ./
-RUN npm install
+RUN npm ci --legacy-peer-deps || npm install --legacy-peer-deps || (echo "=== npm-debug-log ==="; tail -n 150 /root/.npm/_logs/*.log 2>/dev/null; exit 1)
 COPY web/ ./
 RUN npm run build
 
